@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>토끼의 좌표 점프</title>
+  <style>
+    :root {
+      --pink: #ff8fb1;
+      --pink-dark: #e96591;
+      --cream: #fffaf2;
+      --mint: #c8f2df;
+      --yellow: #ffe89a;
+      --text: #3e3440;
+      --grid: #dedede;
+      --axis: #111111;
+      --good: #239b68;
+      --bad: #d84b5f;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: linear-gradient(180deg, #fff7fb 0%, #fffdf8 100%);
+      color: var(--text);
+      font-family: "Pretendard", "Noto Sans KR", Arial, sans-serif;
+    }
+
+    body {
+      padding: 12px;
+    }
+
+    .game {
+      width: min(100%, 980px);
+      margin: 0 auto;
+    }
+
+    .title {
+      margin: 2px 0 10px;
+      text-align: center;
+      font-size: clamp(24px, 4vw, 38px);
+      font-weight: 900;
+      letter-spacing: -0.04em;
+    }
+
+    .title span { color: var(--pink-dark); }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .status-card {
+      min-width: 0;
+      padding: 10px 8px;
+      border: 2px solid #f3dbe5;
+      border-radius: 18px;
+      background: rgba(255,255,255,.92);
+      text-align: center;
+      box-shadow: 0 5px 0 #f4d9e4;
+    }
+
+    .status-card .label {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 12px;
+      color: #786a75;
+    }
+
+    .status-card strong {
+      font-size: clamp(18px, 3vw, 26px);
+    }
+
+    .timer-card.danger {
+      color: var(--bad);
+      animation: pulse .45s infinite alternate;
+    }
+
+    @keyframes pulse {
+      to { transform: scale(1.035); }
+    }
+
+    .board-shell {
+      position: relative;
+      width: 100%;
+      border: 3px solid #f5c7d8;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 8px 0 #f3d2df;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #fff;
+      touch-action: none;
+    }
+
+    .speech {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      max-width: min(72%, 460px);
+      padding: 9px 13px;
+      border: 2px solid #f4bed1;
+      border-radius: 16px;
+      background: rgba(255,255,255,.94);
+      font-size: clamp(13px, 2.3vw, 17px);
+      font-weight: 800;
+      pointer-events: none;
+    }
+
+    .answer-panel {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .answer-input {
+      width: 100%;
+      min-width: 0;
+      padding: 14px 16px;
+      border: 3px solid #f2bfd2;
+      border-radius: 17px;
+      outline: none;
+      font-size: 20px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--text);
+      background: #fff;
+    }
+
+    .answer-input:focus {
+      border-color: var(--pink);
+      box-shadow: 0 0 0 4px rgba(255,143,177,.18);
+    }
+
+    button {
+      border: 0;
+      border-radius: 17px;
+      padding: 0 22px;
+      min-height: 56px;
+      font-size: 17px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #fff;
+      background: var(--pink-dark);
+      box-shadow: 0 5px 0 #c84f79;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #c84f79;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: .45;
+      box-shadow: none;
+    }
+
+    .helper {
+      margin: 7px 3px 0;
+      font-size: 13px;
+      color: #766b73;
+      text-align: center;
+    }
+
+    .feedback {
+      min-height: 56px;
+      margin-top: 10px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      font-size: 15px;
+      font-weight: 800;
+      line-height: 1.45;
+      background: #fff;
+      border: 2px dashed #eadce2;
+    }
+
+    .feedback.good {
+      color: var(--good);
+      border-color: #87d9b7;
+      background: #f2fff9;
+    }
+
+    .feedback.bad {
+      color: var(--bad);
+      border-color: #f1a6b2;
+      background: #fff5f7;
+    }
+
+    .result-panel {
+      display: none;
+      margin-top: 12px;
+      padding: 18px;
+      border: 3px solid #f4bfd2;
+      border-radius: 20px;
+      background: #fff;
+      text-align: center;
+    }
+
+    .result-panel.show { display: block; }
+
+    .result-score {
+      margin: 6px 0 12px;
+      font-size: clamp(30px, 6vw, 52px);
+      color: var(--pink-dark);
+      font-weight: 1000;
+    }
+
+    .restart-btn {
+      min-width: 180px;
+      background: #6e9f7b;
+      box-shadow: 0 5px 0 #4d7d5a;
+    }
+
+    .history {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 20px;
+      background: rgba(255,255,255,.92);
+      border: 2px solid #f1e2e8;
+    }
+
+    .history h2 {
+      margin: 0 0 9px;
+      font-size: 18px;
+    }
+
+    .history-list {
+      display: grid;
+      gap: 7px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .history-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: #fff7fa;
+      font-size: 14px;
+    }
+
+    .empty-history {
+      color: #8c8188;
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    @media (max-width: 620px) {
+      body { padding: 6px; }
+      .status-grid { grid-template-columns: repeat(2, 1fr); }
+      .answer-panel { grid-template-columns: 1fr; }
+      button { min-height: 52px; }
+      .board-shell { border-radius: 16px; }
+      .speech { left: 7px; top: 7px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <h1 class="title">🐰 <span>토끼의 좌표 점프</span></h1>
+
+    <section class="status-grid" aria-label="게임 현황">
+      <div class="status-card">
+        <span class="label">현재까지 푼 문제</span>
+        <strong><span id="solvedCount">0</span>/10</strong>
+      </div>
+      <div class="status-card">
+        <span class="label">누적 점수</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="status-card">
+        <span class="label">남은 문제</span>
+        <strong id="remainingCount">10</strong>
+      </div>
+      <div class="status-card timer-card" id="timerCard">
+        <span class="label">남은 시간</span>
+        <strong><span id="timer">7.0</span>초</strong>
+      </div>
+    </section>
+
+    <section class="board-shell">
+      <canvas id="coordinatePlane" width="1000" height="1000" aria-label="-10부터 10까지 좌표평면"></canvas>
+      <div class="speech" id="speech">토끼가 도착한 좌표를 순서쌍으로 써 보세요!</div>
+    </section>
+
+    <section class="answer-panel">
+      <input
+        id="answerInput"
+        class="answer-input"
+        type="text"
+        inputmode="text"
+        autocomplete="off"
+        placeholder="예: (3, -2)"
+        aria-label="토끼의 좌표 입력"
+      />
+      <button id="submitBtn" type="button">정답 확인</button>
+    </section>
+
+    <p class="helper">반드시 <strong>(x, y)</strong> 형태의 순서쌍으로 입력하세요.</p>
+
+    <div class="feedback" id="feedback" aria-live="polite">
+      토끼의 움직임을 잘 보고 좌표를 입력해 보세요.
+    </div>
+
+    <section class="result-panel" id="resultPanel">
+      <h2>🎉 10문제를 모두 풀었어요!</h2>
+      <div class="result-score"><span id="finalScore">0</span>점</div>
+      <button id="restartBtn" class="restart-btn" type="button">다시 게임하기</button>
+    </section>
+
+    <section class="history">
+      <h2>🏆 최종 점수 기록</h2>
+      <ol class="history-list" id="historyList"></ol>
+      <div class="empty-history" id="emptyHistory">아직 완료한 게임이 없어요.</div>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById("coordinatePlane");
+    const ctx = canvas.getContext("2d");
+
+    const solvedCountEl = document.getElementById("solvedCount");
+    const remainingCountEl = document.getElementById("remainingCount");
+    const scoreEl = document.getElementById("score");
+    const timerEl = document.getElementById("timer");
+    const timerCard = document.getElementById("timerCard");
+    const answerInput = document.getElementById("answerInput");
+    const submitBtn = document.getElementById("submitBtn");
+    const feedback = document.getElementById("feedback");
+    const speech = document.getElementById("speech");
+    const resultPanel = document.getElementById("resultPanel");
+    const finalScoreEl = document.getElementById("finalScore");
+    const restartBtn = document.getElementById("restartBtn");
+    const historyList = document.getElementById("historyList");
+    const emptyHistory = document.getElementById("emptyHistory");
+
+    const TOTAL_QUESTIONS = 10;
+    const TIME_LIMIT = 7000;
+    const MIN_COORD = -10;
+    const MAX_COORD = 10;
+
+    const state = {
+      currentQuestion: 0,
+      score: 0,
+      target: { x: 0, y: 0 },
+      rabbit: { x: 0, y: 0 },
+      animationFrom: { x: 0, y: 0 },
+      animationStart: 0,
+      animationDuration: 650,
+      isAnimating: false,
+      acceptingAnswer: false,
+      timerStart: 0,
+      timerId: null,
+      history: []
+    };
+
+    function getLayout() {
+      const size = canvas.width;
+      const edge = 8;
+      const labelSpace = 30;
+      const gridLeft = edge;
+      const gridRight = size - edge;
+      const gridTop = edge;
+      const gridBottom = size - edge;
+      const unit = (gridRight - gridLeft) / 20;
+
+      return { size, edge, labelSpace, gridLeft, gridRight, gridTop, gridBottom, unit };
+    }
+
+    function toCanvasX(x) {
+      const l = getLayout();
+      return l.gridLeft + (x - MIN_COORD) * l.unit;
+    }
+
+    function toCanvasY(y) {
+      const l = getLayout();
+      return l.gridBottom - (y - MIN_COORD) * l.unit;
+    }
+
+    function drawLine(x1, y1, x2, y2, color, width) {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+
+    function drawGridAndAxes() {
+      const l = getLayout();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, l.size, l.size);
+
+      for (let i = MIN_COORD; i <= MAX_COORD; i++) {
+        const x = toCanvasX(i);
+        const y = toCanvasY(i);
+
+        drawLine(x, l.gridTop, x, l.gridBottom, "#dedede", 1.15);
+        drawLine(l.gridLeft, y, l.gridRight, y, "#dedede", 1.15);
+      }
+
+      const originX = toCanvasX(0);
+      const originY = toCanvasY(0);
+      const arrowGap = 2;
+      const arrowSize = 13;
+
+      drawLine(l.gridLeft, originY, l.gridRight - arrowGap, originY, "#111", 3.4);
+      drawLine(originX, l.gridBottom, originX, l.gridTop + arrowGap, "#111", 3.4);
+
+      ctx.fillStyle = "#111";
+
+      ctx.beginPath();
+      ctx.moveTo(l.gridRight, originY);
+      ctx.lineTo(l.gridRight - arrowSize, originY - arrowSize * 0.55);
+      ctx.lineTo(l.gridRight - arrowSize, originY + arrowSize * 0.55);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(originX, l.gridTop);
+      ctx.lineTo(originX - arrowSize * 0.55, l.gridTop + arrowSize);
+      ctx.lineTo(originX + arrowSize * 0.55, l.gridTop + arrowSize);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#111";
+      ctx.font = '16px "Times New Roman", serif';
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let x = -9; x <= 9; x++) {
+        if (x !== 0) ctx.fillText(String(x), toCanvasX(x), originY + 6);
+      }
+
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (let y = -9; y <= 9; y++) {
+        if (y !== 0) ctx.fillText(String(y), originX - 7, toCanvasY(y));
+      }
+
+      ctx.font = '18px "Times New Roman", serif';
+      ctx.textAlign = "right";
+      ctx.textBaseline = "top";
+      ctx.fillText("O", originX - 6, originY + 6);
+
+      ctx.font = 'italic 22px "Times New Roman", serif';
+      ctx.textAlign = "right";
+      ctx.textBaseline = "bottom";
+      ctx.fillText("x", l.gridRight - 5, originY - 5);
+
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText("y", originX + 5, l.gridTop + 5);
+    }
+
+    function drawRabbit(x, y) {
+      const px = toCanvasX(x);
+      const py = toCanvasY(y);
+      const scale = Math.max(0.78, canvas.width / 1050);
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(scale, scale);
+
+      ctx.fillStyle = "rgba(255,143,177,.2)";
+      ctx.beginPath();
+      ctx.ellipse(0, 15, 28, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "#e96591";
+      ctx.lineWidth = 3;
+
+      ctx.beginPath();
+      ctx.ellipse(-10, -28, 8, 24, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(10, -28, 8, 24, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffc0d4";
+      ctx.beginPath();
+      ctx.ellipse(-10, -29, 3, 15, -0.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.ellipse(10, -29, 3, 15, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(0, 0, 21, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#333";
+      ctx.beginPath();
+      ctx.arc(-7, -3, 2.7, 0, Math.PI * 2);
+      ctx.arc(7, -3, 2.7, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ff8fb1";
+      ctx.beginPath();
+      ctx.arc(0, 4, 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "#555";
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(0, 7);
+      ctx.quadraticCurveTo(-4, 11, -7, 8);
+      ctx.moveTo(0, 7);
+      ctx.quadraticCurveTo(4, 11, 7, 8);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function render(timestamp = performance.now()) {
+      drawGridAndAxes();
+
+      if (state.isAnimating) {
+        const elapsed = timestamp - state.animationStart;
+        const t = Math.min(1, elapsed / state.animationDuration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        const hop = Math.sin(Math.PI * t) * 0.45;
+
+        const x = state.animationFrom.x + (state.target.x - state.animationFrom.x) * eased;
+        const y = state.animationFrom.y + (state.target.y - state.animationFrom.y) * eased + hop;
+
+        drawRabbit(x, y);
+
+        if (t >= 1) {
+          state.isAnimating = false;
+          state.rabbit = { ...state.target };
+          beginAnswerPhase();
+        } else {
+          requestAnimationFrame(render);
+        }
+      } else {
+        drawRabbit(state.rabbit.x, state.rabbit.y);
+      }
+    }
+
+    function randomCoordinate() {
+      return Math.floor(Math.random() * 19) - 9;
+    }
+
+    function makeNewTarget() {
+      let next;
+      do {
+        next = { x: randomCoordinate(), y: randomCoordinate() };
+      } while (next.x === state.rabbit.x && next.y === state.rabbit.y);
+
+      return next;
+    }
+
+    function startQuestion() {
+      state.acceptingAnswer = false;
+      answerInput.disabled = true;
+      submitBtn.disabled = true;
+      answerInput.value = "";
+      feedback.className = "feedback";
+      feedback.textContent = "토끼가 이동 중이에요. 도착한 격자점을 잘 보세요!";
+      speech.textContent = `${state.currentQuestion + 1}번째 점프로 이동 중!`;
+
+      state.animationFrom = { ...state.rabbit };
+      state.target = makeNewTarget();
+      state.animationStart = performance.now();
+      state.isAnimating = true;
+
+      requestAnimationFrame(render);
+    }
+
+    function beginAnswerPhase() {
+      state.acceptingAnswer = true;
+      answerInput.disabled = false;
+      submitBtn.disabled = false;
+      answerInput.focus();
+      speech.textContent = "내가 도착한 좌표는 어디일까요?";
+      feedback.className = "feedback";
+      feedback.textContent = "7초 안에 (x, y) 형태로 입력하세요.";
+
+      state.timerStart = performance.now();
+      updateTimer();
+    }
+
+    function updateTimer() {
+      clearTimeout(state.timerId);
+      if (!state.acceptingAnswer) return;
+
+      const elapsed = performance.now() - state.timerStart;
+      const remaining = Math.max(0, TIME_LIMIT - elapsed);
+      timerEl.textContent = (remaining / 1000).toFixed(1);
+      timerCard.classList.toggle("danger", remaining <= 2500);
+
+      if (remaining <= 0) {
+        handleTimeout();
+        return;
+      }
+
+      state.timerId = setTimeout(updateTimer, 50);
+    }
+
+    function normalizeMinus(value) {
+      return value.replace(/[−–—]/g, "-");
+    }
+
+    function parseOrderedPair(raw) {
+      const text = normalizeMinus(raw.trim());
+
+      const exact = text.match(/^\(\s*(-?\d+)\s*,\s*(-?\d+)\s*\)$/);
+      if (exact) {
+        return {
+          validFormat: true,
+          x: Number(exact[1]),
+          y: Number(exact[2])
+        };
+      }
+
+      const looseNumbers = text.match(/-?\d+/g);
+      return {
+        validFormat: false,
+        numbers: looseNumbers ? looseNumbers.map(Number) : []
+      };
+    }
+
+    function calculatePoints() {
+      const elapsed = performance.now() - state.timerStart;
+      const remainingSeconds = Math.max(0, (TIME_LIMIT - elapsed) / 1000);
+      return 100 + Math.round(remainingSeconds * 12);
+    }
+
+    function submitAnswer() {
+      if (!state.acceptingAnswer) return;
+
+      state.acceptingAnswer = false;
+      clearTimeout(state.timerId);
+      answerInput.disabled = true;
+      submitBtn.disabled = true;
+      timerCard.classList.remove("danger");
+
+      const parsed = parseOrderedPair(answerInput.value);
+      let isCorrect = false;
+      let message = "";
+
+      if (!parsed.validFormat) {
+        if (parsed.numbers.length >= 2 &&
+            parsed.numbers[0] === state.target.x &&
+            parsed.numbers[1] === state.target.y) {
+          message = `좌표값은 맞지만 순서쌍 표기가 아니에요. 괄호와 쉼표를 사용해 (${state.target.x}, ${state.target.y})처럼 써야 합니다.`;
+        } else if (parsed.numbers.length >= 2 &&
+                   parsed.numbers[0] === state.target.y &&
+                   parsed.numbers[1] === state.target.x) {
+          message = `x좌표와 y좌표의 순서가 바뀌었어요. 먼저 가로 위치 x=${state.target.x}, 다음 세로 위치 y=${state.target.y}이므로 정답은 (${state.target.x}, ${state.target.y})입니다.`;
+        } else {
+          message = `순서쌍 형식이 올바르지 않아요. 정답은 (${state.target.x}, ${state.target.y})이며, 반드시 괄호와 쉼표를 포함해 입력해야 합니다.`;
+        }
+      } else if (parsed.x === state.target.y && parsed.y === state.target.x &&
+                 !(state.target.x === state.target.y)) {
+        message = `x좌표와 y좌표를 반대로 썼어요. 가로 위치가 x=${state.target.x}, 세로 위치가 y=${state.target.y}이므로 정답은 (${state.target.x}, ${state.target.y})입니다.`;
+      } else if (parsed.x !== state.target.x && parsed.y !== state.target.y) {
+        message = `x좌표와 y좌표가 모두 달라요. 토끼는 원점에서 가로로 ${Math.abs(state.target.x)}칸 ${state.target.x >= 0 ? "오른쪽" : "왼쪽"}, 세로로 ${Math.abs(state.target.y)}칸 ${state.target.y >= 0 ? "위쪽" : "아래쪽"}인 (${state.target.x}, ${state.target.y})에 있어요.`;
+      } else if (parsed.x !== state.target.x) {
+        message = `x좌표가 달라요. 토끼의 가로 위치는 ${state.target.x}이므로 정답은 (${state.target.x}, ${state.target.y})입니다.`;
+      } else if (parsed.y !== state.target.y) {
+        message = `y좌표가 달라요. 토끼의 세로 위치는 ${state.target.y}이므로 정답은 (${state.target.x}, ${state.target.y})입니다.`;
+      } else {
+        isCorrect = true;
+        const earned = calculatePoints();
+        state.score += earned;
+        message = `정답이에요! (${state.target.x}, ${state.target.y}) — 빠르게 풀어서 ${earned}점을 얻었어요.`;
+      }
+
+      finishQuestion(isCorrect, message);
+    }
+
+    function handleTimeout() {
+      if (!state.acceptingAnswer) return;
+      state.acceptingAnswer = false;
+      answerInput.disabled = true;
+      submitBtn.disabled = true;
+      timerCard.classList.remove("danger");
+      timerEl.textContent = "0.0";
+
+      const message = `시간이 끝났어요. 토끼의 좌표는 (${state.target.x}, ${state.target.y})입니다. x좌표를 먼저, y좌표를 다음에 읽어 보세요.`;
+      finishQuestion(false, message);
+    }
+
+    function finishQuestion(isCorrect, message) {
+      state.currentQuestion += 1;
+      solvedCountEl.textContent = state.currentQuestion;
+      remainingCountEl.textContent = TOTAL_QUESTIONS - state.currentQuestion;
+      scoreEl.textContent = state.score;
+
+      feedback.className = `feedback ${isCorrect ? "good" : "bad"}`;
+      feedback.textContent = message;
+      speech.textContent = isCorrect ? "정답! 깡충깡충 잘했어요! 🥕" : "괜찮아요. 다음 문제에서 다시 도전!";
+
+      if (state.currentQuestion >= TOTAL_QUESTIONS) {
+        setTimeout(endGame, 1300);
+      } else {
+        setTimeout(startQuestion, 1500);
+      }
+    }
+
+    function endGame() {
+      clearTimeout(state.timerId);
+      state.acceptingAnswer = false;
+      answerInput.disabled = true;
+      submitBtn.disabled = true;
+      timerEl.textContent = "0.0";
+
+      finalScoreEl.textContent = state.score;
+      resultPanel.classList.add("show");
+      speech.textContent = "10문제 완료! 정말 멋졌어요! 🎉";
+
+      const record = {
+        score: state.score,
+        date: new Date().toLocaleString("ko-KR")
+      };
+
+      state.history.unshift(record);
+      renderHistory();
+      resultPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function renderHistory() {
+      historyList.innerHTML = "";
+      emptyHistory.style.display = state.history.length ? "none" : "block";
+
+      state.history.forEach((record, index) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span>${state.history.length - index}회차 · ${record.date}</span><strong>${record.score}점</strong>`;
+        historyList.appendChild(li);
+      });
+    }
+
+    function resetGame() {
+      clearTimeout(state.timerId);
+      state.currentQuestion = 0;
+      state.score = 0;
+      state.rabbit = { x: 0, y: 0 };
+      state.target = { x: 0, y: 0 };
+      state.isAnimating = false;
+      state.acceptingAnswer = false;
+
+      solvedCountEl.textContent = "0";
+      remainingCountEl.textContent = String(TOTAL_QUESTIONS);
+      scoreEl.textContent = "0";
+      timerEl.textContent = "7.0";
+      timerCard.classList.remove("danger");
+      resultPanel.classList.remove("show");
+      answerInput.value = "";
+      feedback.className = "feedback";
+      feedback.textContent = "새 게임을 시작합니다!";
+      render();
+      setTimeout(startQuestion, 500);
+    }
+
+    submitBtn.addEventListener("click", submitAnswer);
+    answerInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") submitAnswer();
+    });
+    restartBtn.addEventListener("click", resetGame);
+
+    renderHistory();
+    render();
+    setTimeout(startQuestion, 700);
+  </script>
+</body>
+</html>
